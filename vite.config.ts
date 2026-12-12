@@ -19,6 +19,12 @@ export default defineConfig(async ({ mode }) => {
 
   return {
     plugins,
+    server: {
+      host: true,
+      port: 5173,
+      // Izinkan host preview sandbox (*.e2b.app) dan domain lain saat pengembangan.
+      allowedHosts: true,
+    },
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     define: processEnvDefines,
   };
