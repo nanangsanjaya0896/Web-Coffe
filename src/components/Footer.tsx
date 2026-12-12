@@ -1,6 +1,8 @@
-import { Instagram, Mail, MapPin, Phone } from 'lucide-react';
+import { Instagram, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { FOOTER_COLUMNS } from '../lib/data';
+import { SITE } from '../lib/site';
+import { buildGeneralMessage, buildHelpMessage, openWhatsApp, whatsappUrl } from '../lib/whatsapp';
 import Logo, { LogoMark } from './Logo';
 import Modal from './Modal';
 
@@ -73,7 +75,7 @@ export default function Footer() {
               </p>
               <div className="mt-6 flex items-center gap-3">
                 <a
-                  href="https://www.instagram.com"
+                  href={SITE.instagram}
                   target="_blank"
                   rel="noreferrer"
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-espresso-900/15 text-espresso-700 transition-colors duration-300 hover:border-espresso-900 hover:bg-espresso-900 hover:text-cream-50"
@@ -82,9 +84,18 @@ export default function Footer() {
                   <Instagram size={16} strokeWidth={1.4} />
                 </a>
                 <a
-                  href="mailto:halo@kirana.id"
+                  href={whatsappUrl(buildGeneralMessage())}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-green-700/30 text-green-800 transition-colors duration-300 hover:border-green-700 hover:bg-green-700 hover:text-cream-50"
+                  aria-label="WhatsApp Kirana Roast"
+                >
+                  <MessageCircle size={16} strokeWidth={1.4} />
+                </a>
+                <a
+                  href={`mailto:${SITE.email}`}
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-espresso-900/15 text-espresso-700 transition-colors duration-300 hover:border-espresso-900 hover:bg-espresso-900 hover:text-cream-50"
-                  aria-label="Email Kirana Roast"
+                  aria-label={`Email ${SITE.name}`}
                 >
                   <Mail size={16} strokeWidth={1.4} />
                 </a>
@@ -133,23 +144,33 @@ export default function Footer() {
             <div className="flex items-start gap-3">
               <MapPin size={15} strokeWidth={1.4} className="mt-0.5 shrink-0 text-caramel-600" />
               <p className="text-sm font-light leading-relaxed text-espresso-700">
-                Jl. Kemang Raya No. 24
+                {SITE.addressShort}
                 <br />
                 Jakarta Selatan 12730
               </p>
             </div>
             <div className="flex items-start gap-3">
-              <Phone size={15} strokeWidth={1.4} className="mt-0.5 shrink-0 text-caramel-600" />
+              <MessageCircle size={15} strokeWidth={1.4} className="mt-0.5 shrink-0 text-caramel-600" />
               <p className="text-sm font-light leading-relaxed text-espresso-700">
-                +62 21 1234 5678
+                <a
+                  href={whatsappUrl(buildGeneralMessage())}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-espresso-900 underline decoration-caramel-400 decoration-1 underline-offset-4 hover:text-green-800"
+                >
+                  WhatsApp {SITE.whatsappDisplay}
+                </a>
                 <br />
-                WhatsApp 0812 9000 1122
+                <a href={`tel:${SITE.whatsappNumber}`} className="hover:text-espresso-900">
+                  Telepon
+                </a>{' '}
+                · {SITE.hours.replace('Setiap hari · ', '')}
               </p>
             </div>
             <div className="flex items-start gap-3">
               <Mail size={15} strokeWidth={1.4} className="mt-0.5 shrink-0 text-caramel-600" />
               <p className="text-sm font-light leading-relaxed text-espresso-700">
-                halo@kirana.id
+                {SITE.email}
                 <br />
                 kerja sama: partnership@kirana.id
               </p>
@@ -202,6 +223,20 @@ export default function Footer() {
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="mt-10 flex flex-col items-start gap-3 border-t border-espresso-900/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <p className="max-w-xs text-[12px] leading-relaxed text-espresso-700">
+              Belum terjawab? Chat admin kami langsung — dibalas pada jam buka.
+            </p>
+            <button
+              type="button"
+              onClick={() => openWhatsApp(buildHelpMessage('pertanyaan saya'))}
+              className="btn btn-primary shrink-0"
+            >
+              Chat WhatsApp
+              <MessageCircle size={15} strokeWidth={1.7} />
+            </button>
           </div>
         </div>
       </Modal>

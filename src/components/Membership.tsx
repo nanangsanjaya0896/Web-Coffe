@@ -1,6 +1,8 @@
-import { ArrowRight, Check, Gift, Percent, Sparkles, type LucideIcon } from 'lucide-react';
+import { Check, Gift, MessageCircle, Percent, Sparkles, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { PERKS } from '../lib/data';
+import { SITE } from '../lib/site';
+import { buildMemberMessage, openWhatsApp } from '../lib/whatsapp';
 import Reveal from './Reveal';
 import { LogoMark } from './Logo';
 
@@ -16,6 +18,7 @@ export default function Membership() {
   const [email, setEmail] = useState('');
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'error' | 'success'>('idle');
+  const [blocked, setBlocked] = useState(false);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -23,9 +26,10 @@ export default function Membership() {
       setStatus('error');
       return;
     }
-    setSubmittedEmail(email.trim());
-    setEmail('');
+    const value = email.trim();
+    setSubmittedEmail(value);
     setStatus('success');
+    setBlocked(!openWhatsApp(buildMemberMessage(value)));
   };
 
   return (
@@ -86,11 +90,40 @@ export default function Membership() {
                   <Check size={18} strokeWidth={2} />
                 </span>
                 <div>
-                  <p className="font-display text-2xl text-cream-50">Selamat datang di Kirana Circle</p>
+                  <p className="font-display text-2xl text-cream-50">Kirim di WhatsApp</p>
                   <p className="mt-2 text-sm font-light leading-relaxed text-cream-100/65">
-                    Kode voucher <span className="font-medium tracking-[0.14em] text-caramel-300">KIRANA10</span>{' '}
-                    sudah dikirim ke <span className="text-cream-50">{submittedEmail}</span>.
+                    Satu langkah lagi: kirim pendaftaran dari{' '}
+                    <span className="text-cream-50">{submittedEmail}</span> lewat WhatsApp. Admin akan
+                    mengaktifkan kartu anggota dan mengirim kode voucher{' '}
+                    <span className="font-medium tracking-[0.14em] text-caramel-300">{SITE.memberVoucher}</span>{' '}
+                    (diskon 10%, dipakai saat konfirmasi pesanan).
                   </p>
+                  {blocked && (
+                    <p className="mt-3 text-xs leading-relaxed text-amber-200">
+                      Tab WhatsApp tidak terbuka otomatis — tekan tombol di bawah.
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => setBlocked(!openWhatsApp(buildMemberMessage(submittedEmail)))}
+                      className="btn btn-primary"
+                    >
+                      Buka WhatsApp
+                      <MessageCircle size={16} strokeWidth={1.7} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatus('idle');
+                        setEmail('');
+                        setBlocked(false);
+                      }}
+                      className="btn btn-ghost-light"
+                    >
+                      Daftar email lain
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -114,8 +147,8 @@ export default function Membership() {
                   aria-describedby={status === 'error' ? 'member-email-error' : undefined}
                 />
                 <button type="submit" className="btn btn-primary shrink-0">
-                  Gabung sekarang
-                  <ArrowRight size={15} strokeWidth={1.6} />
+                  Gabung via WhatsApp
+                  <MessageCircle size={16} strokeWidth={1.7} />
                 </button>
               </div>
               {status === 'error' && (
@@ -124,7 +157,8 @@ export default function Membership() {
                 </p>
               )}
               <p className="mt-3 text-[11px] font-light text-cream-100/45">
-                Tanpa biaya. Batalkan kapan saja melalui tautan di email.
+                Tanpa biaya. Data hanya dipakai untuk keanggotaan & info biji baru. Berhenti kapan saja
+                lewat WhatsApp.
               </p>
             </form>
           )}

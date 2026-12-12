@@ -1,7 +1,9 @@
-import { ArrowRight, Clock, MapPin } from 'lucide-react';
+import { ArrowRight, Clock, MapPin, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { ATELIER_ITEMS } from '../lib/data';
+import { SITE } from '../lib/site';
 import { cn } from '../lib/utils';
+import { buildReservationMessage, openWhatsApp } from '../lib/whatsapp';
 import Modal from './Modal';
 import Reveal from './Reveal';
 
@@ -16,6 +18,7 @@ interface ReservationForm {
 export default function Atelier() {
   const [open, setOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [form, setForm] = useState<ReservationForm>({
     name: '',
@@ -39,11 +42,15 @@ export default function Atelier() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
     setSubmitted(true);
+    setBlocked(!openWhatsApp(buildReservationMessage(form)));
   };
 
   const closeModal = () => {
     setOpen(false);
-    window.setTimeout(() => setSubmitted(false), 300);
+    window.setTimeout(() => {
+      setSubmitted(false);
+      setBlocked(false);
+    }, 300);
   };
 
   return (
@@ -67,11 +74,11 @@ export default function Atelier() {
             <div className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-[11px] uppercase tracking-[0.18em] text-cream-100/70">
               <span className="flex items-center gap-2">
                 <MapPin size={13} strokeWidth={1.4} className="text-caramel-300" />
-                Kemang Raya No. 24
+                {SITE.addressShort.replace('Jl. ', '')}
               </span>
               <span className="flex items-center gap-2">
                 <Clock size={13} strokeWidth={1.4} className="text-caramel-300" />
-                07.00 – 22.00 WIB
+                {SITE.hours.replace('Setiap hari · ', '')}
               </span>
             </div>
           </Reveal>
@@ -125,13 +132,26 @@ export default function Atelier() {
                 </svg>
               </span>
               <h3 id="reservation-title" className="display-title mt-5 text-3xl">
-                Reservasi diterima
+                Kirim di WhatsApp
               </h3>
               <p className="mt-3 text-sm font-light leading-relaxed text-espresso-700">
-                Kami akan mengonfirmasi ketersediaan meja melalui WhatsApp dalam 15 menit. Sampai jumpa di
-                atelier, {form.name.split(' ')[0]}.
+                Satu langkah lagi: kirim rincian reservasimu lewat WhatsApp agar meja bisa kami konfirmasi.
+                Sampai jumpa di atelier, {form.name.split(' ')[0] || 'kawan'}.
               </p>
-              <button type="button" onClick={closeModal} className="btn btn-outline-dark mt-6">
+              {blocked && (
+                <p className="mt-4 border border-amber-600/30 bg-amber-500/10 px-4 py-3 text-left text-[12px] leading-relaxed text-amber-900">
+                  Tab WhatsApp tidak terbuka otomatis. Tekan tombol di bawah untuk membukanya.
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => setBlocked(!openWhatsApp(buildReservationMessage(form)))}
+                className="btn btn-primary mt-6 w-full"
+              >
+                Buka WhatsApp
+                <MessageCircle size={16} strokeWidth={1.7} />
+              </button>
+              <button type="button" onClick={closeModal} className="btn btn-outline-dark mt-3 w-full">
                 Tutup
               </button>
             </div>
@@ -227,9 +247,12 @@ export default function Atelier() {
                 </div>
 
                 <button type="submit" className="btn btn-primary mt-2 w-full">
-                  Kirim reservasi
-                  <ArrowRight size={15} strokeWidth={1.6} />
+                  Kirim reservasi via WhatsApp
+                  <MessageCircle size={16} strokeWidth={1.7} />
                 </button>
+                <p className="text-center text-[10px] uppercase tracking-[0.2em] text-espresso-700/70">
+                  Tanpa biaya · dibalas pada jam buka
+                </p>
               </form>
             </>
           )}

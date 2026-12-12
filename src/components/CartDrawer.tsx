@@ -1,49 +1,49 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  Clock,
+  MessageCircle,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useCart } from '../context/CartContext';
 import { useLockBodyScroll } from '../lib/hooks';
+import { SITE } from '../lib/site';
 import { cn, formatRupiah } from '../lib/utils';
+import { buildOrderMessage, openWhatsApp, whatsappUrl } from '../lib/whatsapp';
 
-const FREE_SHIPPING_MINIMUM = 150000;
-const SHIPPING_FEE = 15000;
-
-type Step = 'cart' | 'checkout' | 'success';
+type Step = 'cart' | 'checkout';
 type DeliveryMethod = 'antar' | 'ambil';
-type PaymentMethod = 'qris' | 'transfer' | 'cod';
 
 const DELIVERY_OPTIONS: Array<{ id: DeliveryMethod; label: string; note: string }> = [
   { id: 'antar', label: 'Antar ke alamat', note: 'Jakarta area · 45–60 menit' },
-  { id: 'ambil', label: 'Ambil di atelier', note: 'Jl. Kemang Raya No. 24' },
+  { id: 'ambil', label: 'Ambil di atelier', note: SITE.addressShort },
 ];
 
-const PAYMENT_OPTIONS: Array<{ id: PaymentMethod; label: string; note: string }> = [
-  { id: 'qris', label: 'QRIS', note: 'Semua e-wallet & mobile banking' },
-  { id: 'transfer', label: 'Transfer bank', note: 'BCA · Mandiri · BRI' },
-  { id: 'cod', label: 'Bayar di tempat', note: 'Tunai atau kartu debit' },
-];
+const EMPTY_FORM = {
+  name: '',
+  phone: '',
+  address: '',
+  note: '',
+  method: 'antar' as DeliveryMethod,
+};
 
 export default function CartDrawer() {
-  const { isOpen, closeCart, items, subtotal, updateQty, removeItem, clearCart } = useCart();
+  const { isOpen, closeCart, items, subtotal, updateQty, removeItem, saveOrder } = useCart();
   const [step, setStep] = useState<Step>('cart');
+  const [sent, setSent] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [orderNumber, setOrderNumber] = useState('');
-  const [form, setForm] = useState({
-    name: '',
-    phone: '',
-    address: '',
-    note: '',
-    method: 'antar' as DeliveryMethod,
-    payment: 'qris' as PaymentMethod,
-  });
+  const [message, setMessage] = useState('');
+  const [receipt, setReceipt] = useState<{ total: number; itemCount: number; method: DeliveryMethod } | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useLockBodyScroll(isOpen);
-
-  useEffect(() => {
-    if (isOpen) return;
-    setStep('cart');
-    setErrors({});
-  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -54,9 +54,24 @@ export default function CartDrawer() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, closeCart]);
 
-  const shipping = subtotal === 0 || subtotal >= FREE_SHIPPING_MINIMUM ? 0 : SHIPPING_FEE;
+  // Dipakai saat drawer ditutup: kembalikan tampilan ke keranjang.
+  // Data form sengaja dipertahankan agar tidak perlu mengisi ulang.
+  const handleClose = () => {
+    closeCart();
+    setStep('cart');
+    setSent(false);
+    setBlocked(false);
+    setMessage('');
+    setErrors({});
+  };
+
+  // Ongkir hanya berlaku untuk pengiriman, bukan ambil di atelier.
+  const shipping =
+    form.method === 'ambil' || subtotal === 0 || subtotal >= SITE.freeShippingMinimum
+      ? 0
+      : SITE.shippingFee;
   const total = subtotal + shipping;
-  const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_MINIMUM - subtotal);
+  const remainingForFreeShipping = Math.max(0, SITE.freeShippingMinimum - subtotal);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -70,14 +85,45 @@ export default function CartDrawer() {
     if (Object.keys(nextErrors).length > 0) return;
 
     const number = `KR-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 899999)}`;
+    const composed = buildOrderMessage({
+      orderNumber: number,
+      lines: items.map((item) => ({
+        name: item.product.name,
+        qty: item.qty,
+        price: item.product.price,
+      })),
+      subtotal,
+      shipping,
+      total,
+      method: form.method,
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      address: form.method === 'antar' ? form.address.trim() : undefined,
+      note: form.note.trim() || undefined,
+    });
+
     setOrderNumber(number);
-    setStep('success');
-    clearCart();
+    setMessage(composed);
+    setReceipt({ total, itemCount: items.length, method: form.method });
+    // Simpan riwayat pesanan lokal, lalu kosongkan keranjang.
+    saveOrder({
+      orderNumber: number,
+      total,
+      method: form.method,
+      createdAt: new Date().toISOString(),
+      items: items.map((item) => ({ name: item.product.name, qty: item.qty })),
+    });
+    setSent(true);
+    setBlocked(!openWhatsApp(composed));
   };
 
   const updateField = (field: keyof typeof form, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: '' }));
+  };
+
+  const retryOpen = () => {
+    setBlocked(!openWhatsApp(message));
   };
 
   return (
@@ -87,7 +133,7 @@ export default function CartDrawer() {
           <motion.button
             type="button"
             aria-label="Tutup keranjang"
-            onClick={closeCart}
+            onClick={handleClose}
             className="fixed inset-0 z-[70] cursor-pointer bg-espresso-950/55 backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -105,25 +151,25 @@ export default function CartDrawer() {
           >
             <div className="flex items-center justify-between border-b border-espresso-900/10 px-5 py-4 sm:px-6">
               <div className="flex items-center gap-3">
-                {step === 'checkout' && (
+                {step === 'checkout' && !sent && (
                   <button
                     type="button"
                     onClick={() => setStep('cart')}
                     className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-espresso-900/5"
                     aria-label="Kembali"
                   >
-                    <ArrowLeft size={17} strokeWidth={1.5} />
+                    <ArrowRight size={17} strokeWidth={1.5} className="rotate-180" />
                   </button>
                 )}
                 <h2 className="font-display text-xl uppercase tracking-[0.18em]">
-                  {step === 'cart' && `Keranjang (${items.length})`}
-                  {step === 'checkout' && 'Checkout'}
-                  {step === 'success' && 'Konfirmasi'}
+                  {sent && 'Terima kasih'}
+                  {!sent && step === 'cart' && `Keranjang (${items.length})`}
+                  {!sent && step === 'checkout' && 'Kirim pesanan'}
                 </h2>
               </div>
               <button
                 type="button"
-                onClick={closeCart}
+                onClick={handleClose}
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-espresso-900/5"
                 aria-label="Tutup keranjang"
               >
@@ -147,11 +193,7 @@ export default function CartDrawer() {
                           Mulai dari espresso pekat atau cold brew yang diseduh 18 jam.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={closeCart}
-                        className="btn btn-outline-dark mt-1"
-                      >
+                      <button type="button" onClick={handleClose} className="btn btn-outline-dark mt-1">
                         Jelajahi koleksi
                       </button>
                     </div>
@@ -222,7 +264,7 @@ export default function CartDrawer() {
                       <div className="flex justify-between text-espresso-700">
                         <span>Pengiriman</span>
                         <span className="tabular-nums text-espresso-900">
-                          {shipping === 0 ? 'Gratis' : formatRupiah(shipping)}
+                          {shipping === 0 && form.method === 'antar' ? 'Gratis' : formatRupiah(shipping)}
                         </span>
                       </div>
                     </div>
@@ -240,17 +282,26 @@ export default function CartDrawer() {
                       onClick={() => setStep('checkout')}
                       className="btn btn-primary mt-4 w-full"
                     >
-                      Lanjut ke pembayaran
+                      Lanjut kirim pesanan
                       <ArrowRight size={15} strokeWidth={1.6} />
                     </button>
+                    <p className="mt-3 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.2em] text-espresso-700/80">
+                      <MessageCircle size={12} strokeWidth={1.8} className="text-green-700" />
+                      Dikonfirmasi lewat WhatsApp
+                    </p>
                   </div>
                 )}
               </>
             )}
 
-            {step === 'checkout' && (
+            {step === 'checkout' && !sent && (
               <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
                 <div className="space-y-5 px-5 py-5 sm:px-6">
+                  <p className="border border-dashed border-green-700/30 bg-green-700/5 px-4 py-3 text-[12px] leading-relaxed text-espresso-700">
+                    Isi data di bawah, lalu pesanan terkirim otomatis ke WhatsApp kami beserta rincian
+                    & totalnya. Kami konfirmasi ketersediaan dan pembayaran dari sana.
+                  </p>
+
                   <div>
                     <label htmlFor="checkout-name" className="mb-2 block text-[11px] uppercase tracking-[0.24em]">
                       Nama lengkap
@@ -258,6 +309,7 @@ export default function CartDrawer() {
                     <input
                       id="checkout-name"
                       type="text"
+                      autoComplete="name"
                       value={form.name}
                       onChange={(event) => updateField('name', event.target.value)}
                       placeholder="Nama Anda"
@@ -274,6 +326,7 @@ export default function CartDrawer() {
                       id="checkout-phone"
                       type="tel"
                       inputMode="tel"
+                      autoComplete="tel"
                       value={form.phone}
                       onChange={(event) => updateField('phone', event.target.value)}
                       placeholder="0812 3456 7890"
@@ -312,7 +365,7 @@ export default function CartDrawer() {
                     </div>
                   </div>
 
-                  {form.method === 'antar' && (
+                  {form.method === 'antar' ? (
                     <div>
                       <label htmlFor="checkout-address" className="mb-2 block text-[11px] uppercase tracking-[0.24em]">
                         Alamat pengiriman
@@ -320,44 +373,23 @@ export default function CartDrawer() {
                       <textarea
                         id="checkout-address"
                         rows={2}
+                        autoComplete="street-address"
                         value={form.address}
                         onChange={(event) => updateField('address', event.target.value)}
-                        placeholder="Jalan, nomor rumah, kota"
+                        placeholder="Jalan, nomor rumah, kelurahan, kota"
                         className={cn('field resize-none', errors.address && 'border-red-800')}
                       />
                       {errors.address && <p className="mt-1 text-xs text-red-800">{errors.address}</p>}
                     </div>
-                  )}
-
-                  <div>
-                    <span className="mb-2 block text-[11px] uppercase tracking-[0.24em]">Metode pembayaran</span>
-                    <div className="space-y-2">
-                      {PAYMENT_OPTIONS.map((option) => (
-                        <button
-                          key={option.id}
-                          type="button"
-                          onClick={() => updateField('payment', option.id)}
-                          className={cn(
-                            'flex w-full cursor-pointer items-center justify-between border px-4 py-3 text-left transition-colors duration-200',
-                            form.payment === option.id
-                              ? 'border-espresso-900 bg-espresso-900 text-cream-50'
-                              : 'border-espresso-900/15 hover:border-espresso-900/40',
-                          )}
-                          aria-pressed={form.payment === option.id}
-                        >
-                          <span className="text-sm font-medium">{option.label}</span>
-                          <span
-                            className={cn(
-                              'text-[11px]',
-                              form.payment === option.id ? 'text-cream-100/70' : 'text-espresso-700',
-                            )}
-                          >
-                            {option.note}
-                          </span>
-                        </button>
-                      ))}
+                  ) : (
+                    <div className="flex items-start gap-3 border border-espresso-900/10 bg-cream-100 px-4 py-3">
+                      <Clock size={15} strokeWidth={1.5} className="mt-0.5 shrink-0 text-caramel-600" />
+                      <p className="text-[12px] leading-relaxed text-espresso-700">
+                        Ambil di <span className="text-espresso-900">{SITE.address}</span>. Pesanan siap
+                        sekitar 15 menit setelah dikonfirmasi · {SITE.hours}.
+                      </p>
                     </div>
-                  </div>
+                  )}
 
                   <div>
                     <label htmlFor="checkout-note" className="mb-2 block text-[11px] uppercase tracking-[0.24em]">
@@ -382,7 +414,13 @@ export default function CartDrawer() {
                     </div>
                     <div className="flex justify-between text-espresso-700">
                       <span>Pengiriman</span>
-                      <span className="tabular-nums">{shipping === 0 ? 'Gratis' : formatRupiah(shipping)}</span>
+                      <span className="tabular-nums">
+                        {form.method === 'ambil'
+                          ? 'Ambil sendiri · Rp0'
+                          : shipping === 0
+                            ? 'Gratis'
+                            : formatRupiah(shipping)}
+                      </span>
                     </div>
                   </div>
                   <div className="flex items-baseline justify-between border-t border-espresso-900/10 pt-3">
@@ -390,38 +428,78 @@ export default function CartDrawer() {
                     <span className="font-display text-2xl tabular-nums">{formatRupiah(total)}</span>
                   </div>
                   <button type="submit" className="btn btn-primary mt-4 w-full">
-                    Konfirmasi pesanan
-                    <ArrowRight size={15} strokeWidth={1.6} />
+                    Kirim pesanan via WhatsApp
+                    <MessageCircle size={16} strokeWidth={1.7} />
                   </button>
+                  <p className="mt-3 text-center text-[10px] uppercase tracking-[0.2em] text-espresso-700/70">
+                    Pembayaran dikonfirmasi lewat chat
+                  </p>
                 </div>
               </form>
             )}
 
-            {step === 'success' && (
-              <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
+            {sent && (
+              <div className="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 py-8 text-center">
                 <motion.span
                   initial={{ scale: 0.6, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-                  className="flex h-16 w-16 items-center justify-center rounded-full bg-caramel-500 text-espresso-950"
+                  className="flex h-16 w-16 items-center justify-center rounded-full bg-green-700 text-cream-50"
                 >
                   <Check size={28} strokeWidth={2} />
                 </motion.span>
                 <div>
-                  <p className="eyebrow text-caramel-600">Pesanan diterima</p>
-                  <h3 className="mt-3 font-display text-3xl uppercase tracking-[0.1em]">Terima kasih</h3>
+                  <p className="eyebrow text-caramel-600">Langkah terakhir</p>
+                  <h3 className="mt-3 font-display text-3xl uppercase tracking-[0.1em]">Kirim di WhatsApp</h3>
                   <p className="mt-3 max-w-xs text-sm leading-relaxed text-espresso-700">
-                    Kami sedang menyiapkan pesanan Anda. Detail dan tautan pembayaran akan dikirim melalui
-                    WhatsApp.
+                    Rincian pesananmu sudah disiapkan. Tekan tombol kirim di WhatsApp agar pesanan masuk ke
+                    kami dan bisa dikonfirmasi.
                   </p>
                 </div>
+
                 <div className="w-full border border-dashed border-espresso-900/20 px-5 py-4 text-left">
                   <p className="text-[10px] uppercase tracking-[0.24em] text-espresso-700">Nomor pesanan</p>
                   <p className="mt-1 font-display text-xl tracking-[0.14em]">{orderNumber}</p>
+                  <p className="mt-2 text-[11px] text-espresso-700">
+                    {receipt?.itemCount ?? 0} item · {formatRupiah(receipt?.total ?? 0)} ·{' '}
+                    {receipt?.method === 'ambil' ? 'Ambil di atelier' : 'Antar ke alamat'}
+                  </p>
                 </div>
-                <button type="button" onClick={closeCart} className="btn btn-outline-dark w-full">
+
+                {blocked && (
+                  <p className="w-full border border-amber-600/30 bg-amber-500/10 px-4 py-3 text-[12px] leading-relaxed text-amber-900">
+                    Tab WhatsApp tidak terbuka otomatis. Tekan tombol di bawah untuk membukanya.
+                  </p>
+                )}
+
+                <a
+                  href={whatsappUrl(message)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setBlocked(false)}
+                  className="btn btn-primary w-full"
+                >
+                  Buka WhatsApp
+                  <MessageCircle size={16} strokeWidth={1.7} />
+                </a>
+                {!blocked && (
+                  <button type="button" onClick={retryOpen} className="text-[11px] underline decoration-espresso-900/30 underline-offset-4 hover:text-espresso-900">
+                    Tab tidak terbuka? Coba lagi
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleClose();
+                    setForm(EMPTY_FORM);
+                  }}
+                  className="btn btn-outline-dark w-full"
+                >
                   Kembali berbelanja
                 </button>
+                <p className="text-[11px] leading-relaxed text-espresso-700/80">
+                  Nomor pesanan tersimpan di perangkat ini. Butuh bantuan? Ketuk ikon WhatsApp.
+                </p>
               </div>
             )}
           </motion.aside>

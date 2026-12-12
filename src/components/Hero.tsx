@@ -1,6 +1,6 @@
-import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MessageCircle } from 'lucide-react';
 import Reveal from './Reveal';
+import { buildGeneralMessage, whatsappUrl } from '../lib/whatsapp';
 
 export default function Hero() {
   return (
@@ -9,6 +9,8 @@ export default function Hero() {
         <img
           src="/images/hero.jpg"
           alt=""
+          fetchPriority="high"
+          decoding="async"
           className="h-full w-full object-cover object-[60%_center]"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-espresso-950/95 via-espresso-950/65 to-espresso-950/15" />
@@ -53,6 +55,15 @@ export default function Hero() {
               </a>
               <a href="#tentang" className="btn btn-outline-light">
                 Cerita kami
+              </a>
+              <a
+                href={whatsappUrl(buildGeneralMessage())}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-ghost-light"
+              >
+                <MessageCircle size={15} strokeWidth={1.8} />
+                Pesan via WhatsApp
               </a>
             </div>
           </Reveal>

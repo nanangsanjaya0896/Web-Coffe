@@ -1,9 +1,26 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+/* eslint-disable react-refresh/only-export-components -- provider + hook memang satu berkas */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { Product } from '../lib/data';
 
 export interface CartItem {
   product: Product;
   qty: number;
+}
+
+export interface LastOrder {
+  orderNumber: string;
+  total: number;
+  method: 'antar' | 'ambil';
+  createdAt: string;
+  items: Array<{ name: string; qty: number }>;
 }
 
 interface CartContextValue {
@@ -12,21 +29,57 @@ interface CartContextValue {
   subtotal: number;
   isOpen: boolean;
   toast: string | null;
+  lastOrder: LastOrder | null;
   addItem: (product: Product, qty?: number) => void;
   updateQty: (id: string, qty: number) => void;
   removeItem: (id: string) => void;
   clearCart: () => void;
   openCart: () => void;
   closeCart: () => void;
-  showToast: (message: string) => void;
+  showToast: (message: string, options?: { silent?: boolean }) => void;
+  saveOrder: (order: LastOrder, options?: { keepCart?: boolean }) => void;
 }
+
+const CART_STORAGE_KEY = 'kirana-cart-v1';
+const ORDER_STORAGE_KEY = 'kirana-last-order-v1';
 
 const CartContext = createContext<CartContextValue | null>(null);
 
+function readCart(): CartItem[] {
+  try {
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as CartItem[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item) => item?.product?.id && typeof item.qty === 'number' && item.qty > 0);
+  } catch {
+    return [];
+  }
+}
+
+function readLastOrder(): LastOrder | null {
+  try {
+    const raw = window.localStorage.getItem(ORDER_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as LastOrder) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
+  // Lazy init supaya keranjang pulih setelah reload / pindah app di ponsel.
+  const [items, setItems] = useState<CartItem[]>(() => readCart());
   const [isOpen, setIsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [lastOrder, setLastOrder] = useState<LastOrder | null>(() => readLastOrder());
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // storage penuh / mode privat — abaikan, keranjang tetap jalan di sesi ini
+    }
+  }, [items]);
 
   useEffect(() => {
     if (!toast) return;
@@ -34,7 +87,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const showToast = useCallback((message: string) => setToast(message), []);
+  const showToast = useCallback(
+    (message: string, options?: { silent?: boolean }) => {
+      setToast(message);
+      if (!options?.silent) setIsOpen(true);
+    },
+    [],
+  );
 
   const addItem = useCallback(
     (product: Product, qty = 1) => {
@@ -48,7 +107,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return [...prev, { product, qty }];
       });
       showToast(`${product.name} ditambahkan ke keranjang`);
-      setIsOpen(true);
     },
     [showToast],
   );
@@ -70,6 +128,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const openCart = useCallback(() => setIsOpen(true), []);
   const closeCart = useCallback(() => setIsOpen(false), []);
 
+  const saveOrder = useCallback((order: LastOrder, options?: { keepCart?: boolean }) => {
+    setLastOrder(order);
+    try {
+      window.localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(order));
+    } catch {
+      // abaikan
+    }
+    if (!options?.keepCart) setItems([]);
+  }, []);
+
   const count = useMemo(() => items.reduce((total, item) => total + item.qty, 0), [items]);
   const subtotal = useMemo(
     () => items.reduce((total, item) => total + item.qty * item.product.price, 0),
@@ -83,6 +151,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       subtotal,
       isOpen,
       toast,
+      lastOrder,
       addItem,
       updateQty,
       removeItem,
@@ -90,8 +159,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
       openCart,
       closeCart,
       showToast,
+      saveOrder,
     }),
-    [items, count, subtotal, isOpen, toast, addItem, updateQty, removeItem, clearCart, openCart, closeCart, showToast],
+    [
+      items,
+      count,
+      subtotal,
+      isOpen,
+      toast,
+      lastOrder,
+      addItem,
+      updateQty,
+      removeItem,
+      clearCart,
+      openCart,
+      closeCart,
+      showToast,
+      saveOrder,
+    ],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

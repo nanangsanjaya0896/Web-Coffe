@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, ShoppingBag, X } from 'lucide-react';
+import { Menu, MessageCircle, ShoppingBag, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useCart } from '../context/CartContext';
 import { useLockBodyScroll, useScrolled } from '../lib/hooks';
 import { cn } from '../lib/utils';
+import { buildGeneralMessage, whatsappUrl } from '../lib/whatsapp';
 import Logo from './Logo';
 
 const NAV = [
@@ -12,6 +13,8 @@ const NAV = [
   { label: 'Jurnal', href: '#jurnal' },
   { label: 'Tentang', href: '#tentang' },
 ];
+
+const WHATSAPP_LINK = whatsappUrl(buildGeneralMessage());
 
 const MESSAGES = [
   'Gratis ongkir di atas Rp150.000',
@@ -104,11 +107,26 @@ export default function Header() {
           </nav>
 
           <div className="flex items-center gap-1 sm:gap-2">
+            <a
+              href={WHATSAPP_LINK}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(
+                'group hidden items-center gap-2 rounded-full border px-4 py-2.5 text-[10px] font-medium uppercase tracking-[0.22em] transition-colors duration-300 sm:flex',
+                light
+                  ? 'border-cream-50/35 text-cream-50 hover:border-cream-50 hover:bg-cream-50 hover:text-espresso-900'
+                  : 'border-espresso-900/25 text-espresso-900 hover:border-espresso-900 hover:bg-espresso-900 hover:text-cream-50',
+              )}
+            >
+              <MessageCircle size={14} strokeWidth={1.8} />
+              Pesan
+            </a>
             <button
               type="button"
               onClick={openCart}
               className={cn(
-                'relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full transition-colors duration-300',
+                'relative flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full transition-colors duration-300',
+                count > 0 ? 'px-3.5' : 'w-11',
                 light
                   ? 'hover:bg-cream-50/10'
                   : 'hover:bg-espresso-900/5',
@@ -116,6 +134,11 @@ export default function Header() {
               aria-label={`Buka keranjang belanja, ${count} item`}
             >
               <ShoppingBag size={19} strokeWidth={1.4} />
+              {count > 0 && (
+                <span className="hidden text-[10px] font-medium uppercase tracking-[0.2em] sm:inline">
+                  Keranjang
+                </span>
+              )}
               <AnimatePresence>
                 {count > 0 && (
                   <motion.span
@@ -196,8 +219,18 @@ export default function Header() {
             >
               <p className="text-cream-100/80">Jl. Kemang Raya No. 24, Jakarta Selatan</p>
               <p>Setiap hari · 07.00 – 22.00 WIB</p>
-              <a href="#keanggotaan" onClick={() => setMenuOpen(false)} className="link-arrow text-caramel-300">
+              <a href="#keanggotaan" onClick={() => setMenuOpen(false)} className="link-arrow block text-caramel-300">
                 Bergabung jadi anggota
+              </a>
+              <a
+                href={WHATSAPP_LINK}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-primary mt-2 w-full"
+                onClick={() => setMenuOpen(false)}
+              >
+                <MessageCircle size={15} strokeWidth={1.8} />
+                Pesan via WhatsApp
               </a>
             </motion.div>
           </motion.div>

@@ -1,6 +1,7 @@
 import Atelier from './components/Atelier';
 import CartDrawer from './components/CartDrawer';
 import Collection from './components/Collection';
+import FloatingWhatsApp from './components/FloatingWhatsApp';
 import Footer from './components/Footer';
 import Header from './components/Header';
 import Hero from './components/Hero';
@@ -27,6 +28,7 @@ export default function App() {
         </main>
         <Footer />
         <CartDrawer />
+        <FloatingWhatsApp />
         <Toast />
       </div>
     </CartProvider>
