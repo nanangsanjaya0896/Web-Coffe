@@ -1,9 +1,10 @@
 import { motion } from 'framer-motion';
-import { ArrowRight, Minus, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowRight, MessageCircle, Minus, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { useCart } from '../context/CartContext';
 import { FILTERS, PRODUCTS, type Category, type Product } from '../lib/data';
 import { cn, formatRupiah } from '../lib/utils';
+import { buildGeneralMessage, buildProductMessage, openWhatsApp } from '../lib/whatsapp';
 import Modal from './Modal';
 import Reveal from './Reveal';
 
@@ -15,10 +16,6 @@ export default function Collection() {
 
   const visibleProducts =
     activeFilter === 'semua' ? PRODUCTS : PRODUCTS.filter((product) => product.category === activeFilter);
-
-  useEffect(() => {
-    setQuantity(1);
-  }, [selected]);
 
   const handleAdd = (product: Product, qty = 1) => {
     addItem(product, qty);
@@ -74,7 +71,10 @@ export default function Collection() {
                 <div className="relative aspect-[4/5] overflow-hidden bg-cream-200">
                   <button
                     type="button"
-                    onClick={() => setSelected(product)}
+                    onClick={() => {
+                      setQuantity(1);
+                      setSelected(product);
+                    }}
                     className="block h-full w-full cursor-zoom-in"
                     aria-label={`Lihat detail ${product.name}`}
                   >
@@ -94,7 +94,7 @@ export default function Collection() {
                     type="button"
                     onClick={() => handleAdd(product)}
                     aria-label={`Tambah ${product.name} ke keranjang`}
-                    className="absolute bottom-3 right-3 flex cursor-pointer items-center justify-center gap-2 rounded-full bg-cream-50/95 px-4 py-2.5 text-[10px] font-medium uppercase tracking-[0.2em] text-espresso-900 shadow-sm transition-all duration-300 hover:bg-caramel-400 hover:text-espresso-950 sm:inset-x-3 sm:right-3 sm:translate-y-2 sm:rounded-none sm:py-3 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100"
+                    className="absolute bottom-3 right-3 flex cursor-pointer items-center justify-center gap-2 rounded-full bg-cream-50/95 px-4 py-2.5 text-[10px] font-medium uppercase tracking-[0.2em] text-espresso-900 shadow-sm transition-all duration-300 hover:bg-caramel-400 hover:text-espresso-950 lg:inset-x-3 lg:right-3 lg:translate-y-2 lg:rounded-none lg:py-3 lg:opacity-0 lg:group-hover:translate-y-0 lg:group-hover:opacity-100 lg:group-focus-within:translate-y-0 lg:group-focus-within:opacity-100"
                   >
                     <Plus size={13} strokeWidth={1.8} />
                     Tambah
@@ -122,10 +122,20 @@ export default function Collection() {
             Semua minuman disiapkan dengan biji yang dipanggang minggu ini. Pilih suhu, ukuran, dan kadar
             gula sesuai selera Anda di atelier.
           </p>
-          <a href="#keanggotaan" className="link-arrow mt-1 text-espresso-900">
-            Bergabung untuk diskon anggota
-            <ArrowRight size={13} strokeWidth={1.6} />
-          </a>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+            <a href="#keanggotaan" className="link-arrow text-espresso-900">
+              Bergabung untuk diskon anggota
+              <ArrowRight size={13} strokeWidth={1.6} />
+            </a>
+            <button
+              type="button"
+              onClick={() => openWhatsApp(buildGeneralMessage())}
+              className="link-arrow cursor-pointer text-green-800"
+            >
+              Tanya menu via WhatsApp
+              <MessageCircle size={13} strokeWidth={1.7} />
+            </button>
+          </div>
         </Reveal>
       </div>
 
@@ -198,6 +208,17 @@ export default function Collection() {
                   Tambah ke keranjang
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  openWhatsApp(buildProductMessage(selected, quantity));
+                  setSelected(null);
+                }}
+                className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2.5 border border-green-700/35 px-4 py-3 text-[10px] font-medium uppercase tracking-[0.2em] text-green-800 transition-colors duration-300 hover:bg-green-700 hover:text-cream-50"
+              >
+                <MessageCircle size={15} strokeWidth={1.7} />
+                Pesan langsung via WhatsApp
+              </button>
               <p className="mt-4 text-[11px] font-light text-espresso-700">
                 Dibuat setelah dipesan · bisa disesuaikan kadar gulanya
               </p>

@@ -9,7 +9,7 @@ export default function Toast() {
   const visible = Boolean(toast) && !isOpen;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[100] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[100] flex justify-center px-4 sm:bottom-8">
       <motion.div
         className="flex items-center gap-3 bg-espresso-950 px-5 py-3 shadow-[0_18px_40px_-18px_rgba(25,18,16,0.9)] ring-1 ring-cream-50/10"
         initial={reduceMotion ? false : { opacity: 0, y: 16 }}
